@@ -7,7 +7,7 @@
 
 Drop an Excel file with a story into a folder and get back a finished **MP3 with narration, sound effects and a timestamp sheet**, in the language of your choice. The whole process runs automatically in n8n.
 
----
+----
 
 ## Overview
 
