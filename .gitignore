@@ -1,0 +1,6 @@
+.env
+__pycache__/
+cache/
+work/
+output/
+*.mp3

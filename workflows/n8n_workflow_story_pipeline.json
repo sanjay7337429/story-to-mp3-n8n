@@ -1,0 +1,687 @@
+{
+  "name": "Excel Story to MP3 (Claude + ElevenLabs)",
+  "nodes": [
+    {
+      "id": "n01",
+      "name": "Watch Input Folder",
+      "type": "n8n-nodes-base.localFileTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "triggerOn": "folder",
+        "path": "C:/n8n_story/input",
+        "events": [
+          "add"
+        ],
+        "options": {
+          "awaitWriteFinish": true,
+          "ignored": "**/~$*"
+        }
+      }
+    },
+    {
+      "id": "n02",
+      "name": "Only Excel files",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.path }}",
+              "operator": {
+                "type": "string",
+                "operation": "endsWith"
+              },
+              "rightValue": ".xlsx"
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.path }}",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              },
+              "rightValue": "~$"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n03",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        -40
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "language",
+              "value": "English",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "voiceId",
+              "value": "PASTE_YOUR_ELEVENLABS_VOICE_ID_HERE",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "workDir",
+              "value": "C:/n8n_story/work",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "outputDir",
+              "value": "C:/n8n_story/output",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "projectDir",
+              "value": "C:/n8n_story/project",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n04",
+      "name": "Read Excel File",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -40
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "={{ $json.path }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "n05",
+      "name": "Extract Rows",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        880,
+        -40
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "sheetName": "Story"
+        }
+      }
+    },
+    {
+      "id": "n06",
+      "name": "Filter Rows",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        -40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c3",
+              "leftValue": "={{ $json.Scene }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n07",
+      "name": "Claude Translate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"claude-sonnet-5-5\", \"max_tokens\": 1000, \"messages\": [ { \"role\": \"user\", \"content\": \"Translate this narration into natural spoken \" + $('Config').first().json.language + \". Keep the meaning, tone and approximate length. If the target language is English, return the text unchanged. Return ONLY the translated text, nothing else.\\n\\n\" + $json['Narration (English)'] } ] } }}",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "n08",
+      "name": "Prepare Rows",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1540,
+        -40
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p1",
+              "name": "scene",
+              "value": "={{ $('Filter Rows').item.json.Scene }}",
+              "type": "string"
+            },
+            {
+              "id": "p2",
+              "name": "text",
+              "value": "={{ $json.content[0].text }}",
+              "type": "string"
+            },
+            {
+              "id": "p3",
+              "name": "sfxPrompt",
+              "value": "={{ $('Filter Rows').item.json['SFX prompt (English)'] }}",
+              "type": "string"
+            },
+            {
+              "id": "p4",
+              "name": "sfxSeconds",
+              "value": "={{ $('Filter Rows').item.json['SFX seconds'] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n09",
+      "name": "ElevenLabs Voice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        -40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.elevenlabs.io/v1/text-to-speech/{{ $('Config').first().json.voiceId }}?output_format=mp3_44100_128",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": $json.text, \"model_id\": \"eleven_flash_v2_5\" } }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "n10",
+      "name": "Save Voice File",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        -40
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $('Config').first().json.workDir }}/{{ $('Prepare Rows').item.json.scene }}_voice.mp3",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    },
+    {
+      "id": "n11",
+      "name": "Has SFX?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        -40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c4",
+              "leftValue": "={{ $('Prepare Rows').item.json.sfxPrompt }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n12",
+      "name": "ElevenLabs SFX",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        -140
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": $('Prepare Rows').item.json.sfxPrompt, \"duration_seconds\": Number($('Prepare Rows').item.json.sfxSeconds) || 5, \"prompt_influence\": 0.4 } }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "n13",
+      "name": "Save SFX File",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        -140
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $('Config').first().json.workDir }}/{{ $('Prepare Rows').item.json.scene }}_sfx.mp3",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    },
+    {
+      "id": "n14",
+      "name": "Merge",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2860,
+        -40
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "n15",
+      "name": "Python Mixer",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        3080,
+        -40
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "command": "=python \"{{ $('Config').first().json.projectDir }}/mix_audio.py\" --excel \"{{ $('Config').first().json.path }}\" --work-dir \"{{ $('Config').first().json.workDir }}\" --out-dir \"{{ $('Config').first().json.outputDir }}\" --lang {{ $('Config').first().json.language }} --clean"
+      }
+    },
+    {
+      "id": "n16",
+      "name": "Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3300,
+        -40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c5",
+              "leftValue": "={{ $json.exitCode === 0 }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n17",
+      "name": "Done",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3520,
+        -120
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d1",
+              "name": "status",
+              "value": "MP3 created",
+              "type": "string"
+            },
+            {
+              "id": "d2",
+              "name": "log",
+              "value": "={{ $json.stdout }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n18",
+      "name": "Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3520,
+        40
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "status",
+              "value": "Pipeline failed",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "log",
+              "value": "={{ $json.stderr || $json.error }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Watch Input Folder": {
+      "main": [
+        [
+          {
+            "node": "Only Excel files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only Excel files": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Excel File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Excel File": {
+      "main": [
+        [
+          {
+            "node": "Extract Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Rows": {
+      "main": [
+        [
+          {
+            "node": "Filter Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Rows": {
+      "main": [
+        [
+          {
+            "node": "Claude Translate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Translate": {
+      "main": [
+        [
+          {
+            "node": "Prepare Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Rows": {
+      "main": [
+        [
+          {
+            "node": "ElevenLabs Voice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ElevenLabs Voice": {
+      "main": [
+        [
+          {
+            "node": "Save Voice File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Voice File": {
+      "main": [
+        [
+          {
+            "node": "Has SFX?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has SFX?": {
+      "main": [
+        [
+          {
+            "node": "ElevenLabs SFX",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "ElevenLabs SFX": {
+      "main": [
+        [
+          {
+            "node": "Save SFX File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save SFX File": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Python Mixer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Python Mixer": {
+      "main": [
+        [
+          {
+            "node": "Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

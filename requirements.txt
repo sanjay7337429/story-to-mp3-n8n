@@ -1,0 +1,6 @@
+openpyxl
+requests
+pydub
+python-dotenv
+anthropic
+audioop-lts; python_version >= "3.13"
